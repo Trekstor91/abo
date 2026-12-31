@@ -1,0 +1,16 @@
+{
+  "name": "Meine Abos",
+  "short_name": "Meine Abos",
+  "description": "Alle Abos, Kosten und Kündigungsfristen an einem Ort.",
+  "lang": "de",
+  "start_url": "index.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "assets/icon-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512x512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -13,11 +13,25 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11 # Version des Zielservers ist noch nicht bekannt
+        env: # nur für diesen Testlauf, keine echten Zugangsdaten
+          MARIADB_RANDOM_ROOT_PASSWORD: 1
+          MARIADB_DATABASE: abo_test
+          MARIADB_USER: abo
+          MARIADB_PASSWORD: test
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3' # wie auf dem Zielserver
-          extensions: pdo_mysql, mysqli
+          extensions: pdo_mysql, mbstring, curl
           coverage: none
       - run: scripts/check.sh
+        env:
+          TEST_DB_NAME: abo_test
+          TEST_DB_USER: abo
+          TEST_DB_PASSWORD: test

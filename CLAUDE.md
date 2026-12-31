@@ -1,7 +1,16 @@
 # Arbeitsregeln
 
-Web-App mit PHP 8.3 (Version des Zielservers), HTML, CSS und MySQL. Keine Desktop- oder iOS-Apps.
-Alles, was auf den Webserver gehört, liegt in `app/`; nur dieser Ordner wird hochgeladen.
+„Meine Abos“: Abo-Verwaltung mit Selbstregistrierung. Web-App mit PHP 8.3 (Version des Zielservers), HTML, CSS,
+etwas JavaScript und MariaDB, ohne Framework und ohne Build-Schritt. Keine Desktop- oder iOS-Apps.
+
+- `app/` ist der Webordner; nur er wird hochgeladen. Jede Seite ist eine eigene PHP-Datei.
+- `app/inc/abo.php`: Fachlogik (Beträge, Zahlungstermine, Kündigungsfristen) ohne Datenbank und Ausgabe.
+- `app/inc/boot.php`: Start jeder Seite – Konfiguration, Datenbank, Sitzung, CSRF. `layout.php`: Bausteine der
+  Oberfläche. `mail.php`: Versand über SMTP mit PHPMailer 7.5.3 (Kopie in `inc/phpmailer/`, nicht ändern).
+- `app/setup.php`: einmalige Einrichtung beim ersten Aufruf. Sie schreibt `config.php`, die nur auf dem Server liegt.
+- `app/inc/schema.sql`: Tabellen; das Setup spielt sie ein. Spätere Änderungen kommen nicht von selbst auf den Server.
+- `app/cron.php`: täglicher Lauf für Erinnerungen und Aufräumen.
+- Die Content-Security-Policy verbietet Inline-Skripte, `style`-Attribute und fremde Server.
 
 ## 1. Versionierung
 
@@ -27,11 +36,14 @@ Maßgeblich ist das geänderte Verhalten, nicht die angefasste Datei. Im Zweifel
 ## 3. Prüfungen vor jeder Abgabe
 
 1. `scripts/check.sh` – Version und Changelog, PHP-Syntax, Shell-Syntax, alle `tests/*_test.php`.
-2. Bei Änderungen an der Oberfläche: `php -S localhost:8000 -t app` starten und die betroffenen Seiten
+2. Bei Änderungen an der Oberfläche: `php -S localhost:8000 -t app` starten (anderer Ort für die Konfiguration:
+   Umgebungsvariable `ABO_CONFIG`) und die betroffenen Seiten
    mit Playwright in Desktop- und Smartphone-Breite ansehen.
 
-Tests sind einfache PHP-Skripte, die bei einem Fehler mit Exit-Code ≠ 0 enden. Tests gegen MySQL gibt es noch
-nicht; mit dem ersten Datenbank-Code ergänzen und dafür die MySQL-Version des Zielservers erfragen.
+Tests sind einfache PHP-Skripte, die bei einem Fehler mit Exit-Code ≠ 0 enden. `tests/app_test.php` prüft den ganzen
+Ablauf über HTTP und braucht eine leere MariaDB-Datenbank auf 127.0.0.1:3306 (`TEST_DB_NAME`, `TEST_DB_USER`,
+`TEST_DB_PASSWORD`). Ohne sie wird er lokal übersprungen; vor einer Abgabe muss er gelaufen sein.
+Die CI nutzt MariaDB 10.11, weil die Version des Zielservers noch nicht bekannt ist.
 
 ## 4. Release-Regel
 
@@ -89,3 +101,6 @@ was von Hand nötig ist: entfernte Dateien löschen, Änderungen an der Datenban
 ### Festlegungen des Nutzers
 
 - 31.12.2026: Upload per unverschlüsseltem FTP, einziges Ziel ist APP; Zielserver mit PHP 8.3.
+- 31.12.2026: App-Name „Meine Abos“. Datenbank ist MariaDB, E-Mail läuft über ein SMTP-Postfach.
+- 31.12.2026: Oberfläche nur hell, Akzentfarbe Koralle, minimalistisch und einfach zu bedienen. Preise nur in Euro.
+- 31.12.2026: Registrierung offen für alle. Zugangsdaten werden einmalig beim ersten Aufruf im Setup eingegeben.
