@@ -62,11 +62,7 @@ if (is_post()) {
     if (!$errors) {
         try {
             $pdo = connect($config['db']);
-            foreach (preg_split('/;\R/', file_get_contents(__DIR__ . '/inc/schema.sql'), -1, PREG_SPLIT_NO_EMPTY) as $sql) {
-                if (trim($sql) !== '') {
-                    $pdo->exec($sql);
-                }
-            }
+            install_schema($pdo);
         } catch (PDOException $e) {
             $errors['db_host'] = 'Die Datenbank meldet: ' . $e->getMessage();
         }

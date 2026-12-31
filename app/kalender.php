@@ -68,7 +68,7 @@ echo str_repeat('<td></td>', (7 - ($offset + $count) % 7) % 7);
     <h2><?= day_de($first->modify('+' . ($d - 1) . ' days')) ?></h2>
     <ul>
 <?php foreach ($day['payments'] ?? [] as $abo): ?>
-      <li><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small><?= PAYMENT_METHODS[$abo['payment_method']] ?></small><span class="num"><?= euro($abo['cents']) ?></span></li>
+      <li><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small><?= $abo['person'] !== '' ? 'für ' . h($abo['person']) . ', ' : '', PAYMENT_METHODS[$abo['payment_method']] ?></small><span class="num"><?= euro($abo['cents']) ?></span></li>
 <?php endforeach ?>
 <?php foreach ($day['deadlines'] ?? [] as $abo): ?>
       <li class="deadline"><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small>Letzter Tag zum Kündigen</small></li>

@@ -126,18 +126,19 @@ function column(float $percent): string
 }
 
 /**
- * Monatsband: ein Strich je Tag, Balken an Zahltagen.
+ * Säulen für 12 Monate mit Beträgen in ganzen Euro.
  *
- * @param array<string, int> $cents Datum (Y-m-d) => Summe
+ * @param array<string, int> $months Monat (Y-m) => Cent
  */
-function month_band(array $cents, DateTimeImmutable $from): string
+function year_chart(array $months): string
 {
-    $max = max([1, ...array_values($cents)]);
-    $html = '<div class="band" aria-hidden="true">';
-    for ($i = 0; $i < 30; $i++) {
-        $day = $from->modify("+$i days");
-        $sum = $cents[$day->format('Y-m-d')] ?? 0;
-        $html .= '<div class="' . ($sum ? 'pay' : 'free') . '">' . column($sum / $max * 100) . '<span>' . $day->format('j') . '</span></div>';
+    $max = max([1, ...array_values($months)]);
+    $html = '<ol class="year">';
+    foreach ($months as $key => $cents) {
+        $name = MONTHS[(int) substr($key, 5)];
+        $title = "$name " . substr($key, 0, 4);
+        $html .= "<li title=\"$title: " . euro($cents) . '"><span class="value">' . number_format($cents / 100, 0, ',', '.') . '</span>'
+            . column($cents / $max * 100) . "<abbr title=\"$title\">" . mb_substr($name, 0, 3) . '</abbr></li>';
     }
-    return $html . '</div>';
+    return $html . '</ol>';
 }

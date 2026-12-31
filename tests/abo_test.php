@@ -83,6 +83,11 @@ same($form(1100), keep_price_change($rise, $form(1100), d('2026-06-01')), 'korri
 same($form(1200, 1500, '2026-09-01'), keep_price_change($rise, $form(1200, 1500, '2026-09-01'), d('2026-06-01')), 'neue Änderung ersetzt sie');
 same($form(1000), keep_price_change($rise, $form(1000), d('2026-04-01')), 'geplante Änderung lässt sich entfernen');
 
+// Jahresübersicht
+$year = payments_per_month([$rise, abo(['price_cents' => 5000, 'billing_interval' => 'm12', 'first_payment' => '2026-12-01'])], d('2026-04-20'));
+same(['2026-04', '2027-03'], [array_key_first($year), array_key_last($year)], '12 Monate ab dem laufenden');
+same([1000, 1200, 6200, 12 * 1200 - 200 + 5000], [$year['2026-04'], $year['2026-05'], $year['2026-12'], array_sum($year)], 'Summen je Monat');
+
 // Probeabo
 $trial = abo(['contract' => 'trial', 'first_payment' => '2026-03-15', 'term_end' => '2026-03-14', 'notice_count' => 1, 'notice_unit' => 'day']);
 same('2026-03-13 / 2026-03-14', deadline($trial, '2026-03-13'), 'Probezeit: letzter Tag zum Kündigen');

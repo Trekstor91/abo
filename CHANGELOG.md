@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+- Neu (Alle): Feld „Wer?“, um Abos für Familienmitglieder einzutragen; Kosten auch nach Person.
+- Neu (Server): Die Datenbank wird nach einem Update von selbst angepasst.
+- Geändert (Alle): Startseite zeigt die Kosten im Jahr und die Abbuchungen der nächsten 12 Monate.
+
 ## 0.2.0.0 – 31.12.2026
 
 - Neu (Alle): Abos mit Preis, Zahlungstermin, Bezahlart, Laufzeit und Kündigungsfrist verwalten; alle Kosten auf den Monat umgerechnet.

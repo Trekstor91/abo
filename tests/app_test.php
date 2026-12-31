@@ -45,7 +45,7 @@ $processes = [
 ];
 register_shutdown_function(static function () use ($processes, $dir, $db): void {
     array_map(proc_terminate(...), $processes);
-    $db->exec('DROP TABLE IF EXISTS attempts, tokens, subscriptions, users');
+    $db->exec('DROP TABLE IF EXISTS attempts, tokens, subscriptions, users, schema_version');
     $log = (string) file_get_contents("$dir/log");
     if (preg_match('/PHP (Warning|Fatal|Notice|Deprecated).*|Exception.*/', $log, $m)) {
         fwrite(STDERR, "Fehlerprotokoll: $m[0]\n");
@@ -150,29 +150,35 @@ $anna->get('setup.php')->shows('Trag dein erstes Abo ein', 'nach dem Setup angem
 // --- Abos
 $today = new DateTimeImmutable('today');
 $abo = ['name' => '<b>Gym</b>', 'price' => '99,00', 'billing_interval' => 'm12', 'first_payment' => $today->modify('+3 days')->format('Y-m-d'),
-    'category' => 'sport', 'payment_method' => 'lastschrift', 'contract' => 'fixed', 'term_end' => $today->modify('+20 days')->format('Y-m-d'),
+    'category' => 'sport', 'payment_method' => 'lastschrift', 'person' => 'Mia', 'contract' => 'fixed', 'term_end' => $today->modify('+20 days')->format('Y-m-d'),
     'renew_months' => '12', 'notice_count' => '10', 'notice_unit' => 'day', 'note' => ''];
 $anna->post('abo.php', ['price' => 'x'] + $abo)->shows('Noch nicht gespeichert', 'ungültiger Preis');
 $anna->shows('value="<b>Gym</b>"', 'Eingaben bleiben stehen');
-$anna->post('abo.php', $abo)->shows("8,25\u{00A0}€", 'Monatskosten')->shows('Bald entscheiden', 'nahe Frist')->shows('in 10 Tagen', 'Tage bis zur Frist');
+$anna->post('abo.php', $abo)->shows("Deine Abos kosten 99,00\u{00A0}€ im Jahr", 'Jahreskosten')->shows("im Schnitt 8,25\u{00A0}€ im Monat", 'Monatskosten')->shows('für Mia', 'Person')->shows('Bald entscheiden', 'nahe Frist')->shows('in 10 Tagen', 'Tage bis zur Frist');
 same(false, str_contains($anna->body, '<b>Gym'), 'Namen werden maskiert');
-$anna->get('kosten.php')->shows('Sport und Gesundheit', 'Kostenseite');
+$anna->get('kosten.php')->shows('Sport und Gesundheit', 'Kostenseite')->shows('Nach Person', 'Kosten nach Person');
 $anna->get('kalender.php?monat=' . $today->modify('+3 days')->format('Y-m'))->shows('Lastschrift', 'Kalenderseite');
 same(200, $anna->get('kalender.php?monat[]=x')->status, 'Unsinn in der Adresse stört nicht');
 $anna->get('konto.php')->shows('anna@example.org', 'Kontoseite');
 $id = $db->query('SELECT id FROM subscriptions')->fetchColumn();
 $anna->post("abo.php?id=$id", ['name' => 'Fitness'] + $abo)->shows('Fitness', 'Bearbeiten');
 
+// --- Update von 0.2.0.0: Spalte und Tabelle fehlen noch, die Daten bleiben erhalten
+$db->exec('ALTER TABLE subscriptions DROP COLUMN person');
+$db->exec('DROP TABLE schema_version');
+$anna->get('index.php')->shows('Fitness', 'Datenbank wird beim Aufruf angepasst');
+same('2', (string) $db->query('SELECT MAX(version) FROM schema_version')->fetchColumn(), 'neuer Stand ist vermerkt');
+
 // --- Preiserhöhung und Probeabo
 $rise = ['name' => 'Fitness', 'new_price' => '111,00', 'new_price_from' => $today->modify('+2 days')->format('Y-m-d')];
-$anna->post("abo.php?id=$id", $rise + $abo)->shows("111,00\u{00A0}€ statt 99,00\u{00A0}€", 'Preiserhöhung in der Übersicht')
-    ->shows("In den nächsten 30 Tagen werden 111,00\u{00A0}€ abgebucht", 'Zahlung nach dem Stichtag kostet mehr');
+$anna->post("abo.php?id=$id", $rise + $abo)->shows("111,00\u{00A0}€ statt 99,00\u{00A0}€", 'Preiserhöhung in der Übersicht');
+$anna->get('kalender.php?monat=' . $today->modify('+3 days')->format('Y-m'))->shows("111,00\u{00A0}€ werden in diesem Monat abgebucht", 'Zahlung nach dem Stichtag kostet mehr');
 $anna->get('kosten.php')->shows("+ 12,00\u{00A0}€", 'Preiserhöhung auf der Kostenseite');
 $anna->get("abo.php?id=$id")->shows('value="111,00"', 'Formular zeigt die geplante Änderung');
 $anna->post('abo.php', ['name' => 'Hörbücher', 'price' => '10', 'billing_interval' => 'm1', 'contract' => 'trial', 'trial_notice' => '1',
     'first_payment' => $today->modify('+5 days')->format('Y-m-d'), 'term_end' => $today->modify('+4 days')->format('Y-m-d')] + $abo)
-    ->shows("Deine Abos kosten 8,25\u{00A0}€ im Monat", 'Probeabo zählt noch nicht')->shows("danach 10,00\u{00A0}€", 'Preis nach der Probezeit')
-    ->shows("kommen 10,00\u{00A0}€ im Monat dazu", 'Ausblick auf Probeabos');
+    ->shows("Deine Abos kosten 99,00\u{00A0}€ im Jahr", 'Probeabo zählt noch nicht')->shows("danach 10,00\u{00A0}€", 'Preis nach der Probezeit')
+    ->shows("kommen 120,00\u{00A0}€ im Jahr dazu", 'Ausblick auf Probeabos');
 
 // --- Registrierung
 $ben = new Browser($base);
@@ -205,9 +211,9 @@ $cron = new Browser($base);
 same(403, $cron->get('cron.php')->status, 'Cron ohne Schlüssel');
 $before = count(mails());
 $cron->get("cron.php?key={$config['cron_key']}")->shows('Gesendet: 1, fehlgeschlagen: 0', 'Erinnerung geht raus');
-same(true, str_contains(mails()[$before], 'Fitness: bis ' . $today->modify('+10 days')->format('d.m.Y')), 'Erinnerung nennt Abo und Frist');
+same(true, str_contains(mails()[$before], 'Fitness (für Mia): bis ' . $today->modify('+10 days')->format('d.m.Y')), 'Erinnerung nennt Abo und Frist');
 same(true, str_contains(mails()[$before], 'teurer'), 'Erinnerung nennt die Preiserhöhung');
-same(true, str_contains(mails()[$before], 'Hörbücher: bis'), 'Erinnerung nennt das Probeabo');
+same(true, str_contains(mails()[$before], 'Hörbücher (für Mia): bis'), 'Erinnerung nennt das Probeabo');
 $cron->get("cron.php?key={$config['cron_key']}")->shows('Gesendet: 0, fehlgeschlagen: 0', 'nur einmal je Frist');
 
 // --- Zu viele Versuche
