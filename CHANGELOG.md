@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 0.2.0.0 – 31.12.2026
+
 - Neu (Alle): Abos mit Preis, Zahlungstermin, Bezahlart, Laufzeit und Kündigungsfrist verwalten; alle Kosten auf den Monat umgerechnet.
 - Neu (Alle): Zahlungskalender und Kostenübersicht nach Kategorie, Bezahlart und Monat.
 - Neu (Alle): Preisänderungen eintragen; Hinweis auf bevorstehende und vergangene Preiserhöhungen.
