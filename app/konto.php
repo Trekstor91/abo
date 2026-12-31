@@ -54,7 +54,7 @@ page_start('Konto', 'konto.php');
 
 <section>
 <h2>Erinnerung</h2>
-<p>Vor jeder Kündigungsfrist schicken wir dir eine E-Mail.</p>
+<p>Vor Kündigungsfristen und eingetragenen Preiserhöhungen schicken wir dir eine E-Mail. Bei Probeabos kommt sie frühestens 3 Tage vorher.</p>
 <?= error_box($errors['remind'] ?? null) ?>
 <form method="post" class="form">
   <?= csrf_field() ?>

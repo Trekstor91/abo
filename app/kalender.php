@@ -15,8 +15,8 @@ $days = [];
 $sum = 0;
 foreach (user_abos($user['id']) as $abo) {
     foreach (payments($abo, $first, $last) as $date) {
-        $days[(int) $date->format('j')]['payments'][] = $abo;
-        $sum += $abo['price_cents'];
+        $days[(int) $date->format('j')]['payments'][] = ['cents' => price_on($abo, $date)] + $abo;
+        $sum += price_on($abo, $date);
     }
     // Es wird immer die nächste einhaltbare Frist gezeigt
     $next = next_deadline($abo, max($first, $today));
@@ -68,7 +68,7 @@ echo str_repeat('<td></td>', (7 - ($offset + $count) % 7) % 7);
     <h2><?= day_de($first->modify('+' . ($d - 1) . ' days')) ?></h2>
     <ul>
 <?php foreach ($day['payments'] ?? [] as $abo): ?>
-      <li><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small><?= PAYMENT_METHODS[$abo['payment_method']] ?></small><span class="num"><?= euro($abo['price_cents']) ?></span></li>
+      <li><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small><?= PAYMENT_METHODS[$abo['payment_method']] ?></small><span class="num"><?= euro($abo['cents']) ?></span></li>
 <?php endforeach ?>
 <?php foreach ($day['deadlines'] ?? [] as $abo): ?>
       <li class="deadline"><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small>Letzter Tag zum Kündigen</small></li>

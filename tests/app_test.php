@@ -106,7 +106,7 @@ final class Browser
 
     public function shows(string $text, string $what): self
     {
-        if (!str_contains(html_entity_decode($this->body), $text)) {
+        if (!str_contains(html_entity_decode($this->body), $text) && !str_contains(html_entity_decode(strip_tags($this->body)), $text)) {
             same($text, trim(preg_replace('/\s+/', ' ', strip_tags($this->body))), $what);
         }
         return $this;
@@ -163,6 +163,17 @@ $anna->get('konto.php')->shows('anna@example.org', 'Kontoseite');
 $id = $db->query('SELECT id FROM subscriptions')->fetchColumn();
 $anna->post("abo.php?id=$id", ['name' => 'Fitness'] + $abo)->shows('Fitness', 'Bearbeiten');
 
+// --- Preiserhöhung und Probeabo
+$rise = ['name' => 'Fitness', 'new_price' => '111,00', 'new_price_from' => $today->modify('+2 days')->format('Y-m-d')];
+$anna->post("abo.php?id=$id", $rise + $abo)->shows("111,00\u{00A0}€ statt 99,00\u{00A0}€", 'Preiserhöhung in der Übersicht')
+    ->shows("In den nächsten 30 Tagen werden 111,00\u{00A0}€ abgebucht", 'Zahlung nach dem Stichtag kostet mehr');
+$anna->get('kosten.php')->shows("+ 12,00\u{00A0}€", 'Preiserhöhung auf der Kostenseite');
+$anna->get("abo.php?id=$id")->shows('value="111,00"', 'Formular zeigt die geplante Änderung');
+$anna->post('abo.php', ['name' => 'Hörbücher', 'price' => '10', 'billing_interval' => 'm1', 'contract' => 'trial', 'trial_notice' => '1',
+    'first_payment' => $today->modify('+5 days')->format('Y-m-d'), 'term_end' => $today->modify('+4 days')->format('Y-m-d')] + $abo)
+    ->shows("Deine Abos kosten 8,25\u{00A0}€ im Monat", 'Probeabo zählt noch nicht')->shows("danach 10,00\u{00A0}€", 'Preis nach der Probezeit')
+    ->shows("kommen 10,00\u{00A0}€ im Monat dazu", 'Ausblick auf Probeabos');
+
 // --- Registrierung
 $ben = new Browser($base);
 $ben->post('registrieren.php', ['email' => 'ben@example.org'])->shows('Sieh in dein Postfach', 'Registrierung');
@@ -195,6 +206,8 @@ same(403, $cron->get('cron.php')->status, 'Cron ohne Schlüssel');
 $before = count(mails());
 $cron->get("cron.php?key={$config['cron_key']}")->shows('Gesendet: 1, fehlgeschlagen: 0', 'Erinnerung geht raus');
 same(true, str_contains(mails()[$before], 'Fitness: bis ' . $today->modify('+10 days')->format('d.m.Y')), 'Erinnerung nennt Abo und Frist');
+same(true, str_contains(mails()[$before], 'teurer'), 'Erinnerung nennt die Preiserhöhung');
+same(true, str_contains(mails()[$before], 'Hörbücher: bis'), 'Erinnerung nennt das Probeabo');
 $cron->get("cron.php?key={$config['cron_key']}")->shows('Gesendet: 0, fehlgeschlagen: 0', 'nur einmal je Frist');
 
 // --- Zu viele Versuche

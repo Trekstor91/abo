@@ -13,15 +13,18 @@ for ($i = 0; $i < 12; $i++) {
     $months[$start->modify("+$i months")->format('Y-m')] = 0;
 }
 foreach ($abos as $abo) {
-    foreach (array_keys($groups) as $field) {
-        $groups[$field][$abo[$field]] = ($groups[$field][$abo[$field]] ?? 0) + monthly_cents($abo);
+    // Probeabos kosten noch nichts, ihre ersten Zahlungen stehen aber schon in der Jahresansicht
+    foreach (in_trial($abo, $today) ? [] : array_keys($groups) as $field) {
+        $groups[$field][$abo[$field]] = ($groups[$field][$abo[$field]] ?? 0) + monthly_cents($abo, $today);
     }
     foreach (payments($abo, $start, $start->modify('+12 months -1 day')) as $date) {
-        $months[$date->format('Y-m')] += $abo['price_cents'];
+        $months[$date->format('Y-m')] += price_on($abo, $date);
     }
 }
 $monthly = array_sum($groups['category']);
 $maxMonth = max($months);
+$rises = array_filter($abos, static fn ($a) => price_rises($a, $today->modify('-1 year'), $today->modify('+1 year')));
+usort($rises, static fn ($a, $b) => $b['new_price_from'] <=> $a['new_price_from']);
 
 /** @param array<string, int> $sums */
 function bars(array $sums, array $labels): void
@@ -44,10 +47,24 @@ page_start('Kosten', 'kosten.php');
 <p><a class="button" href="abo.php">Abo hinzufügen</a></p>
 <?php else: ?>
 <p class="lead"><?= euro($monthly) ?> im Monat, wenn alle Zahlungen gleichmäßig verteilt wären.</p>
+<?php if ($monthly): ?>
 <div class="columns even">
   <section><h2>Nach Kategorie, im Monat</h2><?php bars($groups['category'], CATEGORIES) ?></section>
   <section><h2>Nach Bezahlart, im Monat</h2><?php bars($groups['payment_method'], PAYMENT_METHODS) ?></section>
 </div>
+<?php endif ?>
+<?php if ($rises): ?>
+<section class="rises">
+  <h2>Preiserhöhungen</h2>
+  <ul>
+<?php foreach ($rises as $abo):
+    $from = new DateTimeImmutable($abo['new_price_from']); ?>
+    <li><span class="what"><a href="abo.php?id=<?= $abo['id'] ?>"><?= h($abo['name']) ?></a><small><?= $from > $today ? 'Ab ' : 'Seit ', date_de($from), ': ', euro($abo['new_price_cents']), ' statt ', euro($abo['price_cents']) ?></small></span>
+      <span class="cost"><strong>+ <?= euro(yearly_increase($abo)) ?></strong><small>im Jahr</small></span></li>
+<?php endforeach ?>
+  </ul>
+</section>
+<?php endif ?>
 <section>
   <h2>Was in den nächsten 12 Monaten wirklich abgebucht wird</h2>
   <p>Beträge in ganzen Euro, beginnend mit dem laufenden Monat.</p>

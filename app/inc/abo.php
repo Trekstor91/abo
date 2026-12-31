@@ -65,16 +65,52 @@ function euro(int $cents): string
     return number_format($cents / 100, 2, ',', '.') . "\u{00A0}€";
 }
 
-function yearly_cents(array $abo): int
+/** Preis je Abbuchung an einem Tag, mit Preisänderung ab deren Stichtag. */
+function price_on(array $abo, DateTimeImmutable $date): int
 {
-    $perYear = $abo['billing_interval'][0] === 'w' ? 52 : 12;
-    return (int) round($abo['price_cents'] * $perYear / (int) substr($abo['billing_interval'], 1));
+    return $abo['new_price_from'] !== null && $abo['new_price_from'] <= $date->format('Y-m-d')
+        ? $abo['new_price_cents'] : $abo['price_cents'];
 }
 
-function monthly_cents(array $abo): int
+/** Preiserhöhung im Zeitraum (beide Tage eingeschlossen); Senkungen zählen nicht. */
+function price_rises(array $abo, DateTimeImmutable $from, DateTimeImmutable $to): bool
+{
+    return $abo['new_price_from'] !== null && $abo['new_price_cents'] > $abo['price_cents']
+        && $abo['new_price_from'] >= $from->format('Y-m-d') && $abo['new_price_from'] <= $to->format('Y-m-d');
+}
+
+/** Mehrkosten im Jahr durch die Preisänderung */
+function yearly_increase(array $abo): int
+{
+    $from = new DateTimeImmutable($abo['new_price_from']);
+    return yearly_cents($abo, $from) - yearly_cents($abo, $from->modify('-1 day'));
+}
+
+/**
+ * Das Formular zeigt nach dem Stichtag nur noch den neuen Preis. Bleibt er beim Speichern gleich,
+ * wird die vergangene Preisänderung hier wieder eingesetzt, damit der Hinweis darauf erhalten bleibt.
+ */
+function keep_price_change(array $old, array $data, DateTimeImmutable $today): array
+{
+    $past = $old['new_price_from'] !== null && $old['new_price_from'] <= $today->format('Y-m-d');
+    if ($past && $data['new_price_from'] === null && $data['price_cents'] === $old['new_price_cents']) {
+        foreach (['price_cents', 'new_price_cents', 'new_price_from'] as $field) {
+            $data[$field] = $old[$field];
+        }
+    }
+    return $data;
+}
+
+function yearly_cents(array $abo, DateTimeImmutable $on): int
 {
     $perYear = $abo['billing_interval'][0] === 'w' ? 52 : 12;
-    return (int) round($abo['price_cents'] * $perYear / (int) substr($abo['billing_interval'], 1) / 12);
+    return (int) round(price_on($abo, $on) * $perYear / (int) substr($abo['billing_interval'], 1));
+}
+
+function monthly_cents(array $abo, DateTimeImmutable $on): int
+{
+    $perYear = $abo['billing_interval'][0] === 'w' ? 52 : 12;
+    return (int) round(price_on($abo, $on) * $perYear / (int) substr($abo['billing_interval'], 1) / 12);
 }
 
 /** Monate addieren; fehlt der Tag im Zielmonat, gilt dessen letzter Tag (31.01. + 1 Monat = 28./29.02.). */
@@ -96,6 +132,12 @@ function is_active(array $abo, DateTimeImmutable $today): bool
 {
     $end = final_end($abo);
     return $end === null || $end >= $today;
+}
+
+/** Läuft die Probezeit noch? Bis dahin zählt das Abo nicht zu den Kosten. */
+function in_trial(array $abo, DateTimeImmutable $today): bool
+{
+    return $abo['contract'] === 'trial' && new DateTimeImmutable($abo['term_end']) >= $today;
 }
 
 /**
@@ -123,14 +165,15 @@ function payments(array $abo, DateTimeImmutable $from, DateTimeImmutable $to): a
 }
 
 /**
- * Nächste einhaltbare Kündigungsfrist eines Vertrags, der sich sonst verlängert.
+ * Nächste einhaltbare Kündigungsfrist: vor einer Verlängerung oder vor dem Ende der Probezeit.
  *
  * @return array{deadline: DateTimeImmutable, end: DateTimeImmutable}|null
  */
 function next_deadline(array $abo, DateTimeImmutable $today): ?array
 {
     $renew = (int) $abo['renew_months'];
-    if ($abo['contract'] !== 'fixed' || $renew === 0) {
+    $trial = $abo['contract'] === 'trial';
+    if (!$trial && ($abo['contract'] !== 'fixed' || $renew === 0)) {
         return null;
     }
     $termEnd = new DateTimeImmutable($abo['term_end']);
@@ -145,7 +188,20 @@ function next_deadline(array $abo, DateTimeImmutable $today): ?array
         if ($deadline >= $today) {
             return ['deadline' => $deadline, 'end' => $end];
         }
+        if ($trial) {
+            return null; // eine Probezeit wiederholt sich nicht
+        }
     }
+}
+
+/** Was passiert, wenn man die Frist verstreichen lässt */
+function deadline_consequence(array $abo, DateTimeImmutable $end): string
+{
+    if ($abo['contract'] === 'trial') {
+        $first = new DateTimeImmutable($abo['first_payment']);
+        return 'sonst kostet es ' . euro(price_on($abo, $first)) . ' ' . INTERVALS[$abo['billing_interval']] . ' ab ' . $first->format('d.m.Y');
+    }
+    return 'sonst verlängert sich der Vertrag am ' . $end->format('d.m.Y');
 }
 
 /** "heute", "morgen" oder "in 5 Tagen" */
@@ -180,6 +236,8 @@ function validate_abo(array $in): array
         'category' => $get('category'),
         'payment_method' => $get('payment_method'),
         'price_cents' => parse_price($get('price')),
+        'new_price_cents' => null,
+        'new_price_from' => null,
         'billing_interval' => $get('billing_interval'),
         'first_payment' => parse_date($get('first_payment')),
         'contract' => $get('contract'),
@@ -202,16 +260,37 @@ function validate_abo(array $in): array
         $errors['note'] = 'Die Notiz darf höchstens 500 Zeichen lang sein.';
     }
     $choices = ['category' => CATEGORIES, 'payment_method' => PAYMENT_METHODS, 'billing_interval' => INTERVALS,
-        'contract' => ['open' => 1, 'fixed' => 1, 'cancelled' => 1]];
+        'contract' => ['open' => 1, 'fixed' => 1, 'trial' => 1, 'cancelled' => 1]];
     foreach ($choices as $field => $options) {
         if (!isset($options[$abo[$field]])) {
             $errors[$field] = 'Wähle einen Eintrag aus.';
         }
     }
-    if ($abo['contract'] === 'fixed' || $abo['contract'] === 'cancelled') {
+    if ($get('new_price') !== '' || $get('new_price_from') !== '') {
+        $abo['new_price_cents'] = parse_price($get('new_price'));
+        $abo['new_price_from'] = parse_date($get('new_price_from'));
+        if ($abo['new_price_cents'] === null) {
+            $errors['new_price'] = 'Gib den neuen Preis ein, zum Beispiel 14,99.';
+        }
+        if ($abo['new_price_from'] === null) {
+            $errors['new_price_from'] = 'Wähle den Tag, ab dem der neue Preis gilt.';
+        }
+    }
+    if (in_array($abo['contract'], ['fixed', 'trial', 'cancelled'], true)) {
         $abo['term_end'] = parse_date($get('term_end'));
         if ($abo['term_end'] === null) {
-            $errors['term_end'] = 'Wähle das Datum, bis zu dem der Vertrag läuft.';
+            $errors['term_end'] = 'Wähle ein Datum.';
+        }
+    }
+    if ($abo['contract'] === 'trial') {
+        if (!preg_match('/^\d{1,2}$/D', $get('trial_notice'))) {
+            $errors['trial_notice'] = 'Gib eine Zahl von 0 bis 99 ein.';
+        } else {
+            $abo['notice_count'] = (int) $get('trial_notice');
+            $abo['notice_unit'] = 'day';
+        }
+        if ($abo['term_end'] !== null && $abo['first_payment'] !== null && $abo['first_payment'] < $abo['term_end']) {
+            $errors['first_payment'] = 'Die erste Zahlung kann nicht vor dem Ende der Probezeit liegen.';
         }
     }
     if ($abo['contract'] === 'fixed') {

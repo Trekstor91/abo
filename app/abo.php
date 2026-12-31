@@ -31,6 +31,7 @@ if (is_post()) {
         $errors['name'] = 'Mehr als ' . MAX_ABOS . ' Abos sind nicht möglich. Lösche zuerst ein altes.';
     }
     if (!$errors) {
+        $data = $abo ? keep_price_change($abo, $data, today()) : $data;
         // Spaltennamen kommen aus validate_abo(), nicht aus der Eingabe
         $set = implode(', ', array_map(static fn ($column) => "$column = ?", array_keys($data)));
         if ($abo) {
@@ -43,10 +44,20 @@ if (is_post()) {
     }
 }
 
-$defaults = ['name' => '', 'price' => '', 'billing_interval' => 'm1', 'first_payment' => '', 'category' => 'streaming',
+$defaults = ['name' => '', 'price' => '', 'new_price' => '', 'new_price_from' => '', 'trial_notice' => '1', 'billing_interval' => 'm1', 'first_payment' => '', 'category' => 'streaming',
     'payment_method' => 'lastschrift', 'contract' => 'open', 'term_end' => '', 'renew_months' => '1',
     'notice_count' => '1', 'notice_unit' => 'month', 'note' => ''];
-$v = $abo ? array_map(strval(...), $abo) + ['price' => number_format($abo['price_cents'] / 100, 2, ',', '')] : $defaults;
+$v = $defaults;
+if ($abo) {
+    $price = static fn (int $cents): string => number_format($cents / 100, 2, ',', '');
+    $planned = $abo['new_price_from'] !== null && $abo['new_price_from'] > today()->format('Y-m-d');
+    $v = [
+        'price' => $price(price_on($abo, today())),
+        'new_price' => $planned ? $price($abo['new_price_cents']) : '',
+        'new_price_from' => $planned ? $abo['new_price_from'] : '',
+        'trial_notice' => $abo['contract'] === 'trial' ? (string) $abo['notice_count'] : $defaults['trial_notice'],
+    ] + array_map(strval(...), $abo);
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (array_keys($defaults) as $key) {
         $v[$key] = isset($_POST[$key]) ? post($key) : $v[$key];
@@ -69,6 +80,15 @@ page_start($abo ? $abo['name'] : 'Abo hinzufügen');
       <select name="billing_interval"><?= options(INTERVALS, $v['billing_interval']) ?></select></label>
   </div>
   <p class="hint" id="umrechnung" aria-live="polite"></p>
+  <details class="change"<?= $v['new_price'] . $v['new_price_from'] !== '' ? ' open' : '' ?>>
+    <summary>Preisänderung eintragen</summary>
+    <div class="pair">
+      <label>Neuer Preis in Euro
+        <input name="new_price" inputmode="decimal" autocomplete="off" value="<?= h($v['new_price']) ?>"<?= invalid($errors, 'new_price') ?>><?= field_error($errors, 'new_price') ?></label>
+      <label>Gilt ab
+        <input type="date" name="new_price_from" value="<?= h($v['new_price_from']) ?>"<?= invalid($errors, 'new_price_from') ?>><?= field_error($errors, 'new_price_from') ?></label>
+    </div>
+  </details>
   <label>Nächste Zahlung am
     <input type="date" name="first_payment" required value="<?= h($v['first_payment']) ?>"<?= invalid($errors, 'first_payment') ?>><?= field_error($errors, 'first_payment') ?></label>
   <div class="pair">
@@ -81,13 +101,17 @@ page_start($abo ? $abo['name'] : 'Abo hinzufügen');
   <fieldset>
     <legend>Vertrag</legend>
     <div class="choice">
-<?php foreach (['open' => 'Jederzeit kündbar', 'fixed' => 'Feste Laufzeit', 'cancelled' => 'Schon gekündigt'] as $key => $label): ?>
+<?php foreach (['open' => 'Jederzeit kündbar', 'fixed' => 'Feste Laufzeit', 'trial' => 'Probeabo', 'cancelled' => 'Schon gekündigt'] as $key => $label): ?>
       <label><input type="radio" name="contract" value="<?= $key ?>"<?= $v['contract'] === $key ? ' checked' : '' ?>><span><?= $label ?></span></label>
 <?php endforeach ?>
     </div>
     <div class="term">
-      <label>Läuft bis
+      <label><span class="not-trial">Läuft bis</span><span class="trial">Probezeit endet am</span>
         <input type="date" name="term_end" value="<?= h($v['term_end']) ?>"<?= invalid($errors, 'term_end') ?>><?= field_error($errors, 'term_end') ?></label>
+    </div>
+    <div class="trial">
+      <label>So viele Tage vorher musst du kündigen
+        <input name="trial_notice" inputmode="numeric" maxlength="2" value="<?= h($v['trial_notice']) ?>"<?= invalid($errors, 'trial_notice') ?>><?= field_error($errors, 'trial_notice') ?></label>
     </div>
     <div class="renewal">
       <label>Verlängert sich

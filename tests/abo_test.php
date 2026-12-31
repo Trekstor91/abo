@@ -13,7 +13,7 @@ function d(string $date): DateTimeImmutable
 
 function abo(array $changes = []): array
 {
-    return $changes + ['price_cents' => 1000, 'billing_interval' => 'm1', 'first_payment' => '2026-01-31', 'contract' => 'open',
+    return $changes + ['price_cents' => 1000, 'new_price_cents' => null, 'new_price_from' => null, 'billing_interval' => 'm1', 'first_payment' => '2026-01-31', 'contract' => 'open',
         'term_end' => null, 'renew_months' => 0, 'notice_count' => 0, 'notice_unit' => 'month'];
 }
 
@@ -36,11 +36,11 @@ foreach (['12,99' => 1299, '12.99' => 1299, '12,9' => 1290, '12' => 1200, '1.234
 same("1.234,50\u{00A0}€", euro(123450), 'Betrag anzeigen');
 
 // Umrechnung
-same(825, monthly_cents(abo(['price_cents' => 9900, 'billing_interval' => 'm12'])), '99 € im Jahr = 8,25 € im Monat');
-same(9900, yearly_cents(abo(['price_cents' => 9900, 'billing_interval' => 'm12'])), 'Jahrespreis bleibt exakt');
-same(333, monthly_cents(abo(['billing_interval' => 'm3'])), 'Quartal wird gerundet');
-same(1083, monthly_cents(abo(['billing_interval' => 'w4'])), 'alle 4 Wochen = 13 Zahlungen im Jahr');
-same(500, yearly_cents(abo(['billing_interval' => 'm24'])), 'alle 2 Jahre');
+same(825, monthly_cents(abo(['price_cents' => 9900, 'billing_interval' => 'm12']), d('2026-01-01')), '99 € im Jahr = 8,25 € im Monat');
+same(9900, yearly_cents(abo(['price_cents' => 9900, 'billing_interval' => 'm12']), d('2026-01-01')), 'Jahrespreis bleibt exakt');
+same(333, monthly_cents(abo(['billing_interval' => 'm3']), d('2026-01-01')), 'Quartal wird gerundet');
+same(1083, monthly_cents(abo(['billing_interval' => 'w4']), d('2026-01-01')), 'alle 4 Wochen = 13 Zahlungen im Jahr');
+same(500, yearly_cents(abo(['billing_interval' => 'm24']), d('2026-01-01')), 'alle 2 Jahre');
 
 // Zahlungstermine
 same('2026-01-31 2026-02-28 2026-03-31', dates(payments(abo(), d('2026-01-01'), d('2026-03-31'))), 'Monatsende bleibt Monatsende');
@@ -69,6 +69,28 @@ same('2026-04-30 / 2026-07-30', deadline(['renew_months' => 1] + $fixed, '2026-0
 same(null, deadline(['contract' => 'cancelled'] + $fixed, '2026-01-01'), 'gekündigt: keine Frist');
 same(null, deadline(['renew_months' => 0] + $fixed, '2026-01-01'), 'ohne Verlängerung: keine Frist');
 
+// Preisänderung
+$rise = abo(['new_price_cents' => 1200, 'new_price_from' => '2026-05-01']);
+same([1000, 1200], [price_on($rise, d('2026-04-30')), price_on($rise, d('2026-05-01'))], 'neuer Preis ab dem Stichtag');
+same(2400, yearly_increase($rise), 'Mehrkosten im Jahr');
+same(true, price_rises($rise, d('2026-04-01'), d('2026-05-01')), 'Erhöhung im Zeitraum');
+same(false, price_rises($rise, d('2026-05-02'), d('2026-06-01')), 'Erhöhung außerhalb');
+same(false, price_rises(['new_price_cents' => 900] + $rise, d('2026-04-01'), d('2026-06-01')), 'Senkung ist keine Erhöhung');
+$form = static fn (int $price, ?int $new = null, ?string $from = null) => ['price_cents' => $price, 'new_price_cents' => $new, 'new_price_from' => $from];
+$history = $form(1000, 1200, '2026-05-01');
+same($history, keep_price_change($rise, $form(1200), d('2026-06-01')), 'vergangene Änderung bleibt beim Speichern erhalten');
+same($form(1100), keep_price_change($rise, $form(1100), d('2026-06-01')), 'korrigierter Preis ersetzt sie');
+same($form(1200, 1500, '2026-09-01'), keep_price_change($rise, $form(1200, 1500, '2026-09-01'), d('2026-06-01')), 'neue Änderung ersetzt sie');
+same($form(1000), keep_price_change($rise, $form(1000), d('2026-04-01')), 'geplante Änderung lässt sich entfernen');
+
+// Probeabo
+$trial = abo(['contract' => 'trial', 'first_payment' => '2026-03-15', 'term_end' => '2026-03-14', 'notice_count' => 1, 'notice_unit' => 'day']);
+same('2026-03-13 / 2026-03-14', deadline($trial, '2026-03-13'), 'Probezeit: letzter Tag zum Kündigen');
+same(null, deadline($trial, '2026-03-14'), 'Probezeit: Frist verpasst, keine weitere');
+same([true, false], [in_trial($trial, d('2026-03-14')), in_trial($trial, d('2026-03-15'))], 'Probezeit bis einschließlich Enddatum');
+same(true, is_active($trial, d('2027-01-01')), 'läuft nach der Probezeit weiter');
+same("sonst kostet es 10,00\u{00A0}€ jeden Monat ab 15.03.2026", deadline_consequence($trial, d('2026-03-14')), 'Folge beim Probeabo');
+
 // Eingaben
 $input = ['name' => 'Test', 'price' => '9,99', 'billing_interval' => 'm1', 'first_payment' => '2026-05-01', 'category' => 'streaming',
     'payment_method' => 'paypal', 'contract' => 'open', 'term_end' => 'unsinn', 'renew_months' => 'x', 'note' => ''];
@@ -77,3 +99,8 @@ same(['term_end', 'renew_months', 'notice_count'], array_keys(validate_abo(['con
 same(['first_payment'], array_keys(validate_abo(['first_payment' => '2026-02-30'] + $input)[1]), 'ungültiges Datum');
 same(['name'], array_keys(validate_abo(['name' => ['x']] + $input)[1]), 'Array statt Text');
 same(['category'], array_keys(validate_abo(['category' => 'x'] + $input)[1]), 'unbekannte Kategorie');
+same(['new_price_from'], array_keys(validate_abo(['new_price' => '12'] + $input)[1]), 'neuer Preis braucht ein Datum');
+same(['new_price'], array_keys(validate_abo(['new_price_from' => '2026-06-01'] + $input)[1]), 'Datum braucht einen neuen Preis');
+$trialInput = ['contract' => 'trial', 'term_end' => '2026-05-01', 'trial_notice' => '1'] + $input;
+same([], validate_abo($trialInput)[1], 'gültiges Probeabo');
+same(['first_payment'], array_keys(validate_abo(['term_end' => '2026-05-02'] + $trialInput)[1]), 'keine Zahlung vor Ende der Probezeit');

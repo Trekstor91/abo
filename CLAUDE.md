@@ -102,5 +102,5 @@ was von Hand nötig ist: entfernte Dateien löschen, Änderungen an der Datenban
 
 - 31.12.2026: Upload per unverschlüsseltem FTP, einziges Ziel ist APP; Zielserver mit PHP 8.3.
 - 31.12.2026: App-Name „Meine Abos“. Datenbank ist MariaDB, E-Mail läuft über ein SMTP-Postfach.
-- 31.12.2026: Oberfläche nur hell, Akzentfarbe Koralle, minimalistisch und einfach zu bedienen. Preise nur in Euro.
+- 31.12.2026: Oberfläche nur hell, Akzentfarbe Petrol `#0e5e68` (blau/grün, seriös), minimalistisch und einfach zu bedienen. Preise nur in Euro.
 - 31.12.2026: Registrierung offen für alle. Zugangsdaten werden einmalig beim ersten Aufruf im Setup eingegeben.
