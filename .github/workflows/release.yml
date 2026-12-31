@@ -2,10 +2,10 @@
 # Abschnitt für diese Version hat: Prüfungen, FTP-Upload von app/, GitHub-Release.
 #
 # Benötigte Secrets (Settings > Secrets and variables > Actions):
-#   FTP_APP_HOST      Hostname des FTP-Servers, ohne ftp://
-#   FTP_APP_USER      FTP-Benutzer (eigenes Konto nur für dieses Ziel)
-#   FTP_APP_PASSWORD  Passwort dieses Kontos
-#   FTP_APP_DIR       Zielordner auf dem Server, z. B. / wenn das Konto direkt dort landet
+#   FTP_HOST      Hostname des FTP-Servers, ohne ftp://
+#   FTP_USER      FTP-Benutzer (eigenes Konto nur für dieses Ziel)
+#   FTP_PASSWORD  Passwort dieses Kontos
+#   FTP_DIR       Zielordner auf dem Server, z. B. / wenn das Konto direkt dort landet
 name: Release
 
 on:
@@ -61,10 +61,10 @@ jobs:
       - name: app/ per FTP hochladen
         run: scripts/ftp.sh upload
         env:
-          FTP_HOST: ${{ secrets.FTP_APP_HOST }}
-          FTP_USER: ${{ secrets.FTP_APP_USER }}
-          FTP_PASSWORD: ${{ secrets.FTP_APP_PASSWORD }}
-          FTP_DIR: ${{ secrets.FTP_APP_DIR }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
       - name: GitHub-Release anlegen
         run: |
           php scripts/release-info.php notes > "$RUNNER_TEMP/notes.md"

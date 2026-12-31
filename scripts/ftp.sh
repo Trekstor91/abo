@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 for name in FTP_HOST FTP_USER FTP_PASSWORD FTP_DIR; do
   if [ -z "${!name:-}" ]; then
-    echo "FEHLER: $name ist nicht gesetzt (GitHub-Secret FTP_APP_${name#FTP_} fehlt?)" >&2
+    echo "FEHLER: $name ist nicht gesetzt (GitHub-Secret fehlt?)" >&2
     exit 1
   fi
 done
