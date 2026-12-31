@@ -1,0 +1,23 @@
+# Verbindungstest: Anmeldung und Zielordner prüfen, ohne etwas hochzuladen.
+# Start von Hand unter Actions (erst möglich, wenn die Datei im Standard-Branch liegt).
+# Benötigte Secrets: FTP_APP_HOST, FTP_APP_USER, FTP_APP_PASSWORD, FTP_APP_DIR (siehe release.yml)
+name: FTP-Verbindungstest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy lftp
+      - run: scripts/ftp.sh check
+        env:
+          FTP_HOST: ${{ secrets.FTP_APP_HOST }}
+          FTP_USER: ${{ secrets.FTP_APP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_APP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_APP_DIR }}

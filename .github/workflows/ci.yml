@@ -1,0 +1,23 @@
+# Prüfungen bei jedem Push außer auf main; release.yml ruft sie vor jedem Release ebenfalls auf.
+# Benötigte Secrets: keine
+name: Prüfungen
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3' # wie auf dem Zielserver
+          extensions: pdo_mysql, mysqli
+          coverage: none
+      - run: scripts/check.sh
