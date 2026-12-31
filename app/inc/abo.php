@@ -134,6 +134,26 @@ function is_active(array $abo, DateTimeImmutable $today): bool
     return $end === null || $end >= $today;
 }
 
+/**
+ * Abbuchungen je Monat, beginnend mit dem laufenden.
+ *
+ * @return array<string, int> Monat (Y-m) => Summe
+ */
+function payments_per_month(array $abos, DateTimeImmutable $today): array
+{
+    $start = $today->modify('first day of this month');
+    $months = [];
+    for ($i = 0; $i < 12; $i++) {
+        $months[$start->modify("+$i months")->format('Y-m')] = 0;
+    }
+    foreach ($abos as $abo) {
+        foreach (payments($abo, $start, $start->modify('+12 months -1 day')) as $date) {
+            $months[$date->format('Y-m')] += price_on($abo, $date);
+        }
+    }
+    return $months;
+}
+
 /** Läuft die Probezeit noch? Bis dahin zählt das Abo nicht zu den Kosten. */
 function in_trial(array $abo, DateTimeImmutable $today): bool
 {
@@ -233,6 +253,7 @@ function validate_abo(array $in): array
     $errors = [];
     $abo = [
         'name' => $get('name'),
+        'person' => $get('person'),
         'category' => $get('category'),
         'payment_method' => $get('payment_method'),
         'price_cents' => parse_price($get('price')),
@@ -249,6 +270,9 @@ function validate_abo(array $in): array
     ];
     if ($abo['name'] === '' || mb_strlen($abo['name']) > 100) {
         $errors['name'] = 'Gib einen Namen mit höchstens 100 Zeichen ein.';
+    }
+    if (mb_strlen($abo['person']) > 50) {
+        $errors['person'] = 'Der Name darf höchstens 50 Zeichen lang sein.';
     }
     if ($abo['price_cents'] === null) {
         $errors['price'] = 'Gib einen Betrag zwischen 0,01 und 99.999,99 ein, zum Beispiel 12,99.';

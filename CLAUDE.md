@@ -8,7 +8,8 @@ etwas JavaScript und MariaDB, ohne Framework und ohne Build-Schritt. Keine Deskt
 - `app/inc/boot.php`: Start jeder Seite – Konfiguration, Datenbank, Sitzung, CSRF. `layout.php`: Bausteine der
   Oberfläche. `mail.php`: Versand über SMTP mit PHPMailer 7.5.3 (Kopie in `inc/phpmailer/`, nicht ändern).
 - `app/setup.php`: einmalige Einrichtung beim ersten Aufruf. Sie schreibt `config.php`, die nur auf dem Server liegt.
-- `app/inc/schema.sql`: Tabellen; das Setup spielt sie ein. Spätere Änderungen kommen nicht von selbst auf den Server.
+- `app/inc/schema.sql`: Tabellen. Das Setup spielt sie ein; nach einem Update holt `db()` fehlende Teile von selbst nach.
+  Änderungen müssen wiederholbar sein, siehe Kopf der Datei.
 - `app/cron.php`: täglicher Lauf für Erinnerungen und Aufräumen.
 - Die Content-Security-Policy verbietet Inline-Skripte, `style`-Attribute und fremde Server.
 
@@ -59,8 +60,8 @@ Wenn der Nutzer „Release“ sagt, ohne weitere Rückfrage alles Nötige durchf
    Gibt es `main` noch nicht: aus dem Stand vor dem Release-Commit anlegen.
 5. Release-Workflow verfolgen und melden: Ergebnis, Release-Link, ggf. fehlende Secrets.
 
-Der Workflow löscht keine Dateien auf dem Server und ändert die Datenbank nicht. Im Release-Bericht deshalb nennen,
-was von Hand nötig ist: entfernte Dateien löschen, Änderungen an der Datenbankstruktur einspielen.
+Der Workflow löscht keine Dateien auf dem Server und spielt keine Datenbankänderungen ein (das macht die App). Im Release-Bericht deshalb nennen,
+was von Hand nötig ist: zum Beispiel entfernte Dateien löschen.
 
 ## 5. GitHub-Workflows
 
@@ -104,3 +105,5 @@ was von Hand nötig ist: entfernte Dateien löschen, Änderungen an der Datenban
 - 31.12.2026: App-Name „Meine Abos“. Datenbank ist MariaDB, E-Mail läuft über ein SMTP-Postfach.
 - 31.12.2026: Oberfläche nur hell, Akzentfarbe Petrol `#0e5e68` (blau/grün, seriös), minimalistisch und einfach zu bedienen. Preise nur in Euro.
 - 31.12.2026: Registrierung offen für alle. Zugangsdaten werden einmalig beim ersten Aufruf im Setup eingegeben.
+- 31.12.2026: Startseite zeigt die Kosten im Jahr (Monatsbetrag klein darunter) und die Abbuchungen von 12 Monaten.
+  Abos lassen sich über das Feld „Wer?“ einer Person zuordnen, z. B. einem Familienmitglied.

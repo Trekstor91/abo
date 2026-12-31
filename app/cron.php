@@ -29,6 +29,7 @@ $sent = $failed = 0;
 foreach (query('SELECT * FROM users WHERE password_hash IS NOT NULL AND remind_days > 0')->fetchAll() as $user) {
     $lines = $done = [];
     foreach (user_abos($user['id']) as $abo) {
+        $abo['name'] .= $abo['person'] !== '' ? " (für {$abo['person']})" : '';
         $next = next_deadline($abo, $today);
         $days = $abo['contract'] === 'trial' ? min(TRIAL_REMIND_DAYS, $user['remind_days']) : $user['remind_days'];
         if ($next && $next['deadline'] <= $today->modify("+$days days") && $abo['reminded_for'] !== $next['deadline']->format('Y-m-d')) {

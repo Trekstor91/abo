@@ -1,4 +1,6 @@
--- Datenbankstruktur (MariaDB). setup.php spielt sie beim ersten Aufruf ein.
+-- Datenbankstruktur (MariaDB). Das Setup spielt sie ein; nach einem Update läuft sie von selbst noch einmal.
+-- Deshalb muss jede Anweisung wiederholbar sein. Neue Spalten unten mit ADD COLUMN IF NOT EXISTS ergänzen und
+-- die Nummer in der letzten Zeile sowie SCHEMA_VERSION in boot.php erhöhen.
 CREATE TABLE IF NOT EXISTS users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL UNIQUE,
@@ -42,3 +44,11 @@ CREATE TABLE IF NOT EXISTS attempts (
   created_at DATETIME NOT NULL,
   KEY (bucket, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS schema_version (
+  version INT UNSIGNED NOT NULL PRIMARY KEY
+) ENGINE=InnoDB;
+
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS person VARCHAR(50) NOT NULL DEFAULT '' AFTER name;
+
+INSERT IGNORE INTO schema_version (version) VALUES (2);

@@ -44,7 +44,7 @@ if (is_post()) {
     }
 }
 
-$defaults = ['name' => '', 'price' => '', 'new_price' => '', 'new_price_from' => '', 'trial_notice' => '1', 'billing_interval' => 'm1', 'first_payment' => '', 'category' => 'streaming',
+$defaults = ['name' => '', 'person' => '', 'price' => '', 'new_price' => '', 'new_price_from' => '', 'trial_notice' => '1', 'billing_interval' => 'm1', 'first_payment' => '', 'category' => 'streaming',
     'payment_method' => 'lastschrift', 'contract' => 'open', 'term_end' => '', 'renew_months' => '1',
     'notice_count' => '1', 'notice_unit' => 'month', 'note' => ''];
 $v = $defaults;
@@ -64,6 +64,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$people = array_unique(array_filter(array_column(user_abos($user['id']), 'person'), static fn ($name) => $name !== ''));
+
 page_start($abo ? $abo['name'] : 'Abo hinzufügen');
 ?>
 <section class="narrow">
@@ -73,6 +75,9 @@ page_start($abo ? $abo['name'] : 'Abo hinzufügen');
   <?= csrf_field() ?>
   <label>Name
     <input name="name" maxlength="100" required autocomplete="off" value="<?= h($v['name']) ?>"<?= invalid($errors, 'name') ?>><?= field_error($errors, 'name') ?></label>
+  <label>Wer? (freiwillig)
+    <input name="person" maxlength="50" autocomplete="off" list="personen" placeholder="Zum Beispiel ein Familienmitglied" value="<?= h($v['person']) ?>"<?= invalid($errors, 'person') ?>><?= field_error($errors, 'person') ?></label>
+  <datalist id="personen"><?php foreach ($people as $name): ?><option value="<?= h($name) ?>"><?php endforeach ?></datalist>
   <div class="pair">
     <label>Preis in Euro
       <input name="price" inputmode="decimal" required autocomplete="off" placeholder="12,99" value="<?= h($v['price']) ?>"<?= invalid($errors, 'price') ?>><?= field_error($errors, 'price') ?></label>

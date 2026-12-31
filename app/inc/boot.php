@@ -6,6 +6,7 @@ require __DIR__ . '/abo.php';
 require __DIR__ . '/layout.php';
 
 const APP_NAME = 'Meine Abos';
+const SCHEMA_VERSION = 2;
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -65,7 +66,31 @@ function connect(array $c): PDO
 function db(): PDO
 {
     static $pdo = null;
-    return $pdo ??= connect(config('db'));
+    if ($pdo === null) {
+        $pdo = connect(config('db'));
+        try {
+            $version = (int) $pdo->query('SELECT MAX(version) FROM schema_version')->fetchColumn();
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '42S02') { // Tabelle fehlt: Stand vor Version 2
+                throw $e;
+            }
+            $version = 1;
+        }
+        if ($version < SCHEMA_VERSION) {
+            install_schema($pdo);
+        }
+    }
+    return $pdo;
+}
+
+/** Legt fehlende Tabellen und Spalten an. Die Nummer des Stands trägt schema.sql selbst als letzten Schritt ein. */
+function install_schema(PDO $pdo): void
+{
+    foreach (preg_split('/;\R/', file_get_contents(__DIR__ . '/schema.sql')) as $sql) {
+        if (trim($sql) !== '') {
+            $pdo->exec($sql);
+        }
+    }
 }
 
 function query(string $sql, array $params = []): PDOStatement
